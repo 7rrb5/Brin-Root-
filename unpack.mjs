@@ -1,16 +1,24 @@
-import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, unlinkSync, existsSync, mkdirSync, copyFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { brotliDecompressSync } from "node:zlib";
 
-const encodedPath = "xp-hero-source.tar.gz.b64";
-const archivePath = ".xp-hero-source.tar.gz";
+const bundleDir = "bundle";
+const parts = readdirSync(bundleDir)
+  .filter((name) => /^part-\d{2}\.b64$/.test(name))
+  .sort();
 
-if (!existsSync(encodedPath)) {
-  throw new Error("Missing bundled XP HERO source archive.");
+if (parts.length !== 6) {
+  throw new Error(`Expected 6 source bundle parts, found ${parts.length}.`);
 }
 
-const encoded = readFileSync(encodedPath, "utf8").replace(/\s+/g, "");
-writeFileSync(archivePath, Buffer.from(encoded, "base64"));
-execFileSync("tar", ["-xzf", archivePath], { stdio: "inherit" });
+const encoded = parts
+  .map((name) => readFileSync(`${bundleDir}/${name}`, "utf8").trim())
+  .join("");
+
+const archivePath = ".xp-hero-source.tar";
+const archive = brotliDecompressSync(Buffer.from(encoded, "base64"));
+writeFileSync(archivePath, archive);
+execFileSync("tar", ["-xf", archivePath], { stdio: "inherit" });
 unlinkSync(archivePath);
 
 if (existsSync("favicon.svg")) {
